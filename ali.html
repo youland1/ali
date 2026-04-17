@@ -1,79 +1,46 @@
+
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title> Fingerprint Generator</title>
+    <title>UKG Fingerprint - Raw Data View</title>
     <style>
-        body {
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            background-color: #1a1a2e;
-            color: #ffffff;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            height: 100vh;
-            margin: 0;
-        }
-        .container {
-            background-color: #16213e;
-            padding: 2rem;
-            border-radius: 15px;
-            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
-            text-align: center;
-            border: 1px solid #0f3460;
-        }
-        h1 { color: #e94560; margin-bottom: 1rem; }
-        .token-box {
-            background-color: #0f3460;
-            padding: 1.5rem;
-            border-radius: 10px;
-            font-size: 2rem;
-            font-weight: bold;
-            color: #4eeaff;
-            letter-spacing: 2px;
-            margin: 1rem 0;
-            border: 2px dashed #4eeaff;
-        }
-        .info { color: #95a5a6; font-size: 0.9rem; }
-        button {
-            background-color: #e94560;
-            color: white;
-            border: none;
-            padding: 10px 20px;
-            border-radius: 5px;
-            cursor: pointer;
-            margin-top: 1rem;
-        }
-        button:hover { background-color: #ff2e63; }
+        body { font-family: sans-serif; background-color: #0f172a; color: #f8fafc; padding: 20px; line-height: 1.6; }
+        .card { background: #1e293b; padding: 20px; border-radius: 12px; border: 1px solid #334155; margin-bottom: 20px; }
+        h2 { color: #38bdf8; border-bottom: 1px solid #334155; padding-bottom: 10px; }
+        .token { font-size: 24px; color: #4ade80; font-family: monospace; font-weight: bold; background: #000; padding: 10px; display: inline-block; border-radius: 5px; }
+        .raw-data { background: #000; color: #fbbf24; padding: 15px; border-radius: 8px; font-family: monospace; white-space: pre-wrap; word-break: break-all; border: 1px solid #fbbf24; }
+        button { background: #38bdf8; color: #000; border: none; padding: 10px 20px; border-radius: 5px; cursor: pointer; font-weight: bold; }
     </style>
 </head>
 <body>
 
-<div class="container">
-    <h1>هوية جهازك (Token)</h1>
-    <p>الرقم أدناه هو الـ <strong>mfaTDToken</strong> الخاص بجهازك الحالي:</p>
-    <div id="token-display" class="token-box">جاري التوليد...</div>
-    <p class="info">هذا الرقم يتولد بناءً على مواصفات الهاردوير والمتصفح.</p>
-    <button onclick="location.reload()">إعادة توليد</button>
-</div>
+    <div class="card">
+        <h2>1. نتيجة المطحنة (The Final Hash)</h2>
+        <div id="final-hash" class="token">جاري الحساب...</div>
+    </div>
+
+    <div class="card">
+        <h2>2. المكونات قبل الطحن (Raw Data String)</h2>
+        <p>هذا هو النص الذي يتم تحويله للرقم أعلاه. أي تغيير هنا يغير الرقم النهائي:</p>
+        <div id="raw-input-data" class="raw-data">جاري جمع البيانات...</div>
+    </div>
+
+    <button onclick="location.reload()">تحديث البيانات</button>
 
 <script>
-/**
- * مكتبة توليد البصمة (Fingerprint Library)
- */
 const factory = function() {
+    // خوارزمية الطحن (MurmurHash3)
     function murmurhash3_32_gc(key) {
         const remainder = key.length & 3;
         const bytes = key.length - remainder;
         const c1 = 0xcc9e2d51;
         const c2 = 0x1b873593;
-        let h1, k1;
-        h1 = 0; // Initial seed
+        let h1 = 0;
 
         for (let i = 0; i < bytes; i++) {
-            k1 = (key.charCodeAt(i) & 0xff) | ((key.charCodeAt(++i) & 0xff) << 8) | ((key.charCodeAt(++i) & 0xff) << 16) | ((key.charCodeAt(++i) & 0xff) << 24);
+            let k1 = (key.charCodeAt(i) & 0xff) | ((key.charCodeAt(++i) & 0xff) << 8) | ((key.charCodeAt(++i) & 0xff) << 16) | ((key.charCodeAt(++i) & 0xff) << 24);
             ++i;
             k1 = ((k1 & 0xffff) * c1 + ((((k1 >>> 16) * c1) & 0xffff) << 16)) & 0xffffffff;
             k1 = (k1 << 15) | (k1 >>> 17);
@@ -84,14 +51,13 @@ const factory = function() {
             h1 = (h1b & 0xffff) + 0x6b64 + ((((h1b >>> 16) + 0xe654) & 0xffff) << 16);
         }
 
-        k1 = 0;
+        let k1 = 0;
         const i = bytes - 1;
         switch (remainder) {
             case 3: k1 ^= (key.charCodeAt(i + 2) & 0xff) << 16;
             case 2: k1 ^= (key.charCodeAt(i + 1) & 0xff) << 8;
             case 1: k1 ^= key.charCodeAt(i) & 0xff;
         }
-
         k1 = ((k1 & 0xffff) * c1 + ((((k1 >>> 16) * c1) & 0xffff) << 16)) & 0xffffffff;
         k1 = (k1 << 15) | (k1 >>> 17);
         k1 = ((k1 & 0xffff) * c2 + ((((k1 >>> 16) * c2) & 0xffff) << 16)) & 0xffffffff;
@@ -111,37 +77,35 @@ const factory = function() {
             const ctx = canvas.getContext('2d');
             ctx.textBaseline = 'top';
             ctx.font = "14px 'Arial'";
-            ctx.fillText("abcdefghijklmnopqrstuvwxyz", 2, 15);
+            ctx.fillText("UKG-Check", 2, 15);
             return murmurhash3_32_gc(canvas.toDataURL());
-        } catch { return null; }
+        } catch { return "error"; }
     }
 
-    return function getBrowserFingerprint(params = {}) {
+    return function() {
         const { userAgent, language, platform, hardwareConcurrency, deviceMemory } = window.navigator;
         const { width, height, colorDepth } = window.screen;
         const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
         const canvas = getCanvasID();
 
-        const data = JSON.stringify({
+        // هذه هي الخلطة السرية (المعلومات الخام)
+        const rawObj = {
             userAgent, language, platform, hardwareConcurrency, deviceMemory,
             width, height, colorDepth, timezone, canvas
-        });
+        };
 
-        return murmurhash3_32_gc(data);
+        const rawString = JSON.stringify(rawObj, null, 4); // النص الخام
+        const finalHash = murmurhash3_32_gc(JSON.stringify(rawString, null, 4));
+
+        return { rawString, finalHash };
     };
 }();
 
-// تنفيذ الكود وطباعة النتيجة
 window.onload = function() {
-    try {
-        const fingerprint = factory();
-        document.getElementById('token-display').innerText = fingerprint;
-    } catch (e) {
-        document.getElementById('token-display').innerText = "خطأ في التوليد";
-        console.error(e);
-    }
+    const result = factory();
+    document.getElementById('final-hash').innerText = result.finalHash;
+    document.getElementById('raw-input-data').innerText = result.rawString;
 };
 </script>
-
 </body>
 </html>
