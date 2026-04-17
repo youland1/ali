@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>UKG Fingerprint Generator</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #1a1a2e;
+            color: #ffffff;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            margin: 0;
+        }
+        .container {
+            background-color: #16213e;
+            padding: 2rem;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+            text-align: center;
+            border: 1px solid #0f3460;
+        }
+        h1 { color: #e94560; margin-bottom: 1rem; }
+        .token-box {
+            background-color: #0f3460;
+            padding: 1.5rem;
+            border-radius: 10px;
+            font-size: 2rem;
+            font-weight: bold;
+            color: #4eeaff;
+            letter-spacing: 2px;
+            margin: 1rem 0;
+            border: 2px dashed #4eeaff;
+        }
+        .info { color: #95a5a6; font-size: 0.9rem; }
+        button {
+            background-color: #e94560;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            margin-top: 1rem;
+        }
+        button:hover { background-color: #ff2e63; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>هوية جهازك (Token)</h1>
+    <p>الرقم أدناه هو الـ <strong>mfaTDToken</strong> الخاص بجهازك الحالي:</p>
+    <div id="token-display" class="token-box">جاري التوليد...</div>
+    <p class="info">هذا الرقم يتولد بناءً على مواصفات الهاردوير والمتصفح.</p>
+    <button onclick="location.reload()">إعادة توليد</button>
+</div>
+
+<script>
+/**
+ * مكتبة توليد البصمة (Fingerprint Library)
+ */
+const factory = function() {
+    function murmurhash3_32_gc(key) {
+        const remainder = key.length & 3;
+        const bytes = key.length - remainder;
+        const c1 = 0xcc9e2d51;
+        const c2 = 0x1b873593;
+        let h1, k1;
+        h1 = 0; // Initial seed
+
+        for (let i = 0; i < bytes; i++) {
+            k1 = (key.charCodeAt(i) & 0xff) | ((key.charCodeAt(++i) & 0xff) << 8) | ((key.charCodeAt(++i) & 0xff) << 16) | ((key.charCodeAt(++i) & 0xff) << 24);
+            ++i;
+            k1 = ((k1 & 0xffff) * c1 + ((((k1 >>> 16) * c1) & 0xffff) << 16)) & 0xffffffff;
+            k1 = (k1 << 15) | (k1 >>> 17);
+            k1 = ((k1 & 0xffff) * c2 + ((((k1 >>> 16) * c2) & 0xffff) << 16)) & 0xffffffff;
+            h1 ^= k1;
+            h1 = (h1 << 13) | (h1 >>> 19);
+            let h1b = ((h1 & 0xffff) * 5 + ((((h1 >>> 16) * 5) & 0xffff) << 16)) & 0xffffffff;
+            h1 = (h1b & 0xffff) + 0x6b64 + ((((h1b >>> 16) + 0xe654) & 0xffff) << 16);
+        }
+
+        k1 = 0;
+        const i = bytes - 1;
+        switch (remainder) {
+            case 3: k1 ^= (key.charCodeAt(i + 2) & 0xff) << 16;
+            case 2: k1 ^= (key.charCodeAt(i + 1) & 0xff) << 8;
+            case 1: k1 ^= key.charCodeAt(i) & 0xff;
+        }
+
+        k1 = ((k1 & 0xffff) * c1 + ((((k1 >>> 16) * c1) & 0xffff) << 16)) & 0xffffffff;
+        k1 = (k1 << 15) | (k1 >>> 17);
+        k1 = ((k1 & 0xffff) * c2 + ((((k1 >>> 16) * c2) & 0xffff) << 16)) & 0xffffffff;
+        h1 ^= k1;
+        h1 ^= key.length;
+        h1 ^= h1 >>> 16;
+        h1 = ((h1 & 0xffff) * 0x85ebca6b + ((((h1 >>> 16) * 0x85ebca6b) & 0xffff) << 16)) & 0xffffffff;
+        h1 ^= h1 >>> 13;
+        h1 = ((h1 & 0xffff) * 0xc2b2ae35 + ((((h1 >>> 16) * 0xc2b2ae35) & 0xffff) << 16)) & 0xffffffff;
+        h1 ^= h1 >>> 16;
+        return h1 >>> 0;
+    }
+
+    function getCanvasID() {
+        try {
+            const canvas = document.createElement('canvas');
+            const ctx = canvas.getContext('2d');
+            ctx.textBaseline = 'top';
+            ctx.font = "14px 'Arial'";
+            ctx.fillText("abcdefghijklmnopqrstuvwxyz", 2, 15);
+            return murmurhash3_32_gc(canvas.toDataURL());
+        } catch { return null; }
+    }
+
+    return function getBrowserFingerprint(params = {}) {
+        const { userAgent, language, platform, hardwareConcurrency, deviceMemory } = window.navigator;
+        const { width, height, colorDepth } = window.screen;
+        const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+        const canvas = getCanvasID();
+
+        const data = JSON.stringify({
+            userAgent, language, platform, hardwareConcurrency, deviceMemory,
+            width, height, colorDepth, timezone, canvas
+        });
+
+        return murmurhash3_32_gc(data);
+    };
+}();
+
+// تنفيذ الكود وطباعة النتيجة
+window.onload = function() {
+    try {
+        const fingerprint = factory();
+        document.getElementById('token-display').innerText = fingerprint;
+    } catch (e) {
+        document.getElementById('token-display').innerText = "خطأ في التوليد";
+        console.error(e);
+    }
+};
+</script>
+
+</body>
+</html>
